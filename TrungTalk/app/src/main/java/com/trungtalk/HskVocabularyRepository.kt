@@ -26,7 +26,7 @@ object HskVocabularyRepository {
                 // A partial cache is a fallback, not a permanent success: retry missing HSK levels.
                 val cachedLevels = cachedEntries.map { it.level }.toSet()
                 if ((1..7).all { it in cachedLevels }) {
-                    return@withContext applyVietnameseGloss(cachedEntries)
+                    return@withContext applyVietnameseGloss(context, cachedEntries)
                 }
             }
         } catch (_: Exception) { /* corrupt cache: try online */ }
@@ -53,7 +53,7 @@ object HskVocabularyRepository {
         if (result.isEmpty()) throw IllegalStateException(failures.joinToString("; ").ifBlank { "Nguồn HSK không có dữ liệu." })
         // Save partial results too, so a temporary outage does not force a blank dictionary.
         try { cache.writeText(toCache(result)) } catch (_: Exception) { }
-        applyVietnameseGloss(result)
+        applyVietnameseGloss(context, result)
     }
 
     // Verified starter glosses; remote English gloss remains explicitly labeled for all other entries.
@@ -122,8 +122,16 @@ object HskVocabularyRepository {
         return fallback.trim()
     }
 
-    private fun applyVietnameseGloss(words: List<DictWord>): List<DictWord> =
-        words.map { word -> vietnameseGloss[word.hanzi]?.let { word.copy(meaning = it, example = word.example) } ?: word }
+    private fun applyVietnameseGloss(context: Context, words: List<DictWord>): List<DictWord> {
+        val savedGlosses = context.getSharedPreferences(
+            "hsk_vietnamese_glosses", Context.MODE_PRIVATE
+        )
+        return words.map { word ->
+            val saved = savedGlosses.getString(word.hanzi, null)?.trim().orEmpty()
+            val gloss = saved.ifBlank { vietnameseGloss[word.hanzi].orEmpty() }
+            if (gloss.isNotBlank()) word.copy(meaning = gloss) else word
+        }
+    }
 
 
     private fun download(url: String): String {
