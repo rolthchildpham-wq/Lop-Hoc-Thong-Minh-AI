@@ -644,7 +644,7 @@ private fun FlashcardScreen() {
       index=nextIndex
       show=true
       try {
-       dao.saveAll(added.map { com.trungtalk.data.db.SrsCard(cardId=it.hanzi) })
+       dao.insertIfAbsent(added.map { com.trungtalk.data.db.SrsCard(cardId=it.hanzi) })
       } catch (e: Exception) {
        aiError="Đã lưu thẻ AI, nhưng chưa thêm được lịch ôn SRS: " + (e.message ?: "thử lại")
       }
