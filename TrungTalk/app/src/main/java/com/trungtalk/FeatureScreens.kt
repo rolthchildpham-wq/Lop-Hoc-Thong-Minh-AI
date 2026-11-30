@@ -741,11 +741,17 @@ fun VocabularyScreen() {
         try {
          val input=org.json.JSONArray().put(org.json.JSONObject().put("hanzi",word.hanzi).put("pinyin",word.pinyin).put("english",word.meaning.removePrefix("Nghĩa tham khảo (EN): ").trim()))
          val raw=translateBatchWithRetry(BackendClient(context),input).trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-         val vi=org.json.JSONArray(raw).optJSONObject(0)?.optString("meaning_vi")?.trim().orEmpty()
-         if(vi.isNotBlank()) {
-          val persisted=withContext(kotlinx.coroutines.Dispatchers.IO){viPrefs.edit().putString(word.hanzi,vi).commit()}
-          if(persisted) viGlosses=viGlosses+(word.hanzi to vi) else srsMessage="Không thể lưu nghĩa tiếng Việt của ${word.hanzi}; hãy thử lại."
-         } else srsMessage="AI chưa trả nghĩa cho ${word.hanzi}."
+         val translatedArray=org.json.JSONArray(raw)
+         if(translatedArray.length()!=1) throw IllegalStateException("AI phải trả đúng một kết quả dịch.")
+         val translatedItem=translatedArray.optJSONObject(0)
+             ?: throw IllegalStateException("Kết quả dịch không đúng định dạng JSON object.")
+         val returnedHanzi=translatedItem.optString("hanzi").trim()
+         val vi=translatedItem.optString("meaning_vi").trim()
+         if(returnedHanzi!=word.hanzi) throw IllegalStateException("AI trả sai từ yêu cầu: ${returnedHanzi.ifBlank { "(trống)" }}.")
+         if(vi.isBlank() || vi.length>500) throw IllegalStateException("Nghĩa tiếng Việt không hợp lệ cho từ ${word.hanzi}.")
+         val persisted=withContext(kotlinx.coroutines.Dispatchers.IO){viPrefs.edit().putString(word.hanzi,vi).commit()}
+         if(persisted) viGlosses=viGlosses+(word.hanzi to vi)
+         else srsMessage="Không thể lưu nghĩa tiếng Việt của ${word.hanzi}; hãy thử lại."
         } catch(e:Exception) { srsMessage="Dịch ${word.hanzi} lỗi: ${e.message ?: "không kết nối"}" }
         finally { translating=translating - word.hanzi }
        }
