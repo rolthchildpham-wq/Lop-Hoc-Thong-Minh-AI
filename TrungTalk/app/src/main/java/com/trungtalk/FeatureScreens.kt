@@ -250,9 +250,9 @@ fun HskScreen() {
    val meaning=vi.ifBlank { en }
    if(meaning.isBlank() || meaning=="Chưa có nghĩa trong dữ liệu nguồn") null else Triple(w,meaning,vi.isNotBlank())
   }.distinctBy { it.second }.filter { it.second.isNotBlank() }
-  candidates.shuffled().take(20).map { item ->
-   val wrong=candidates.filter { it.second!=item.second }.map { it.second }.distinct().shuffled().take(2)
-   val options=(wrong+item.second).shuffled()
+  if(candidates.size<3) emptyList() else candidates.shuffled().take(20).mapNotNull { item ->
+   val options=QuizChoiceBuilder.build(item.second,candidates.map { it.second })
+    ?: return@mapNotNull null
    Triple(item.first.hanzi+" nghĩa là gì?"+if(item.third) "" else " (EN tham khảo)",options,options.indexOf(item.second))
   }
  }
@@ -266,7 +266,7 @@ fun HskScreen() {
   Text("Câu hỏi được tạo từ bộ từ vựng tải về; nghĩa tiếng Anh chỉ dùng tham khảo khi chưa có nghĩa Việt.")
   if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
   if(loadError.isNotBlank()) Text("Nguồn HSK lỗi: $loadError",color=MaterialTheme.colorScheme.error)
-  if(questions.isEmpty()) Text("Chưa có dữ liệu để tạo bài kiểm tra.")
+  if(questions.isEmpty()) Text(if(loading) "Đang chuẩn bị câu hỏi…" else "Cần ít nhất 3 nghĩa từ vựng khác nhau để tạo câu hỏi trắc nghiệm. Hãy tải thêm dữ liệu HSK hoặc thử lại sau.")
   else if(finished) {
    Text("Hoàn thành ${questions.size} câu!",style=MaterialTheme.typography.titleLarge)
    Text("Kết quả: $score/${questions.size} · ${score*100/questions.size}%")
