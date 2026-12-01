@@ -13,8 +13,8 @@ internal object QuizChoiceBuilder {
         if (correct.isEmpty()) return null
         val distractors = availableMeanings
             .asSequence()
-            .map(String::trim)
-            .filter(String::isNotEmpty)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
             .filterNot { it == correct }
             .distinct()
             .shuffled(random)
