@@ -39,12 +39,18 @@ object HskVocabularyRepository {
         for (level in 1..6) {
             try {
                 entries += parseLevel(download(BASE + "hsk30-words-$level.json"), level)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Preserve structured-concurrency cancellation; do not continue downloading.
+                throw e
             } catch (e: Exception) {
                 failures += "HSK $level: ${e.message ?: "download failed"}"
             }
         }
         try {
             entries += parseLevel(download(BASE + "hsk30-words-7-9.json"), 7)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Cancellation must stop the whole dictionary load immediately.
+            throw e
         } catch (e: Exception) {
             failures += "HSK 7–9: ${e.message ?: "download failed"}"
         }
