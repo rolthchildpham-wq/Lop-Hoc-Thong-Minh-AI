@@ -228,3 +228,20 @@ test("translate rejects oversized batches and malformed word fields before calli
   assert.equal(invalid.status, 400);
   assert.equal((await invalid.json()).error, "invalid_translation_word");
 });
+
+
+test("chat retries one transient Gemini gateway error before returning a response", async t => {
+  let calls = 0;
+  const models = [];
+  t.mock.method(globalThis, "fetch", async url => {
+    calls++;
+    models.push(new URL(String(url)).pathname.split("/models/")[1].split(":")[0]);
+    if (calls === 1) return new Response(JSON.stringify({ error: { message: "temporary gateway error" } }), { status: 503 });
+    return geminiResponse("Backend AI đang hoạt động.");
+  });
+  const response = await worker.fetch(post("/chat", { message: "Kiểm tra kết nối" }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).text, "Backend AI đang hoạt động.");
+  assert.equal(calls, 2);
+  assert.deepEqual(models, ["gemini-3.8-flash", "gemini-3.8-flash"]);
+});
