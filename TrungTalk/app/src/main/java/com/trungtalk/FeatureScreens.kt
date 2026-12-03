@@ -634,7 +634,7 @@ fun VocabularyScreen() {
  var remoteWords by remember { mutableStateOf<List<DictWord>>(emptyList()) }
  var hskLoading by remember { mutableStateOf(false) }
  var hskLoadError by remember { mutableStateOf("") }
- LaunchedEffect(Unit) { hskLoading=true; try { remoteWords=HskVocabularyRepository.load(context); hskLoadError="" } catch(e:Exception) { hskLoadError=e.message ?: "Không tải được bộ HSK" } finally { hskLoading=false } }
+ LaunchedEffect(Unit) { hskLoading=true; try { remoteWords=HskVocabularyRepository.load(context); hskLoadError="" } catch(e:CancellationException) { throw e } catch(e:Exception) { hskLoadError=e.message ?: "Không tải được bộ HSK" } finally { hskLoading=false } }
  var level by rememberSaveable { mutableIntStateOf(0) }
  var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
  var favoritesOnly by rememberSaveable { mutableStateOf(false) }
@@ -752,7 +752,7 @@ fun VocabularyScreen() {
          val persisted=withContext(kotlinx.coroutines.Dispatchers.IO){viPrefs.edit().putString(word.hanzi,vi).commit()}
          if(persisted) viGlosses=viGlosses+(word.hanzi to vi)
          else srsMessage="Không thể lưu nghĩa tiếng Việt của ${word.hanzi}; hãy thử lại."
-        } catch(e:Exception) { srsMessage="Dịch ${word.hanzi} lỗi: ${e.message ?: "không kết nối"}" }
+        } catch(e:CancellationException) { throw e } catch(e:Exception) { srsMessage="Dịch ${word.hanzi} lỗi: ${e.message ?: "không kết nối"}" }
         finally { translating=translating - word.hanzi }
        }
       },modifier=Modifier.fillMaxWidth()){Text(if(word.hanzi in translating) "Đang dịch nghĩa…" else if(viGlosses.containsKey(word.hanzi)) "✓ Đã lưu nghĩa tiếng Việt" else "🌐 Dịch nghĩa tiếng Việt")}
