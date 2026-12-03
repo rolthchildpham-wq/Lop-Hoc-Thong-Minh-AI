@@ -134,15 +134,24 @@ export default {
   const maxOutputTokens=route==="/translate"||route==="/flashcard"?4096:route==="/grammar"?2600:1800;
   let last={status:502,error:"no_model_available"};
   for(const model of MODELS) {
-   const result=await generateWithModel(model,prompt,wantsJson,temperature,maxOutputTokens,env);
-   if(result.ok) {
-    if(!wantsJson||structuredResponseIsValid(route,result.text,payload||{})) return json({text:result.text,model});
-    last={status:502,error:"invalid_structured_response"};
-    continue;
+   // Retry one transient upstream failure on the same model before trying the fallback.
+   // This absorbs brief Gemini gateway/service interruptions without unbounded retries.
+   let result;
+   for(let attempt=0;attempt<2;attempt++) {
+    result=await generateWithModel(model,prompt,wantsJson,temperature,maxOutputTokens,env);
+    if(result.ok) {
+     if(!wantsJson||structuredResponseIsValid(route,result.text,payload||{})) return json({text:result.text,model});
+     last={status:502,error:"invalid_structured_response"};
+     result=null;
+     break;
+    }
+    last=result;
+    const transient=[429,500,502,503,504].includes(result.status);
+    if(!transient||attempt===1) break;
+    await new Promise(resolve=>setTimeout(resolve,350));
    }
-   last=result;
-   // Fallback only for availability/temporary errors. Do not hide invalid requests or quota failures.
-   if(![404,429,500,502,503].includes(result.status)) break;
+   // Do not hide authentication, permission, or malformed-request failures.
+   if(last && ![404,429,500,502,503,504].includes(last.status)) break;
   }
   return json({error:"upstream_error",status:last.status,detail:last.error,models_tried:MODELS},502);
  }
