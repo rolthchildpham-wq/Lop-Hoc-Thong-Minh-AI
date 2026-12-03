@@ -63,8 +63,89 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$WORKER_URL"
-          response="$(curl -sS --show-error --fail --retry 2 --retry-delay 2 "$WORKER_URL/chat" -H 'Content-Type: application/json' -H 'x-device-id: github-ci-smoke' --data '{"message":"Trả lời đúng một câu: Backend AI đang hoạt động.","history":[],"systemPrompt":"Trả lời ngắn bằng tiếng Việt."}')"
-          echo "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.text||j.text.trim().length<2)process.exit(1);console.log("Gemini response verified; model:",j.model||"unknown");console.log("Response:",j.text.slice(0,160))})'
+          response="$(curl -sS --show-error --retry 2 --retry-delay 2 -w '\\nHTTP_STATUS:%{http_code}' "$WORKER_URL/chat" -H 'Content-Type: application/json' -H 'x-device-id: github-ci-smoke' --data '{"message":"Trả lời đúng một câu: Backend AI đang hoạt động.","history":[],"systemPrompt":"Trả lời ngắn bằng tiếng Việt."}')"
+          http_status="${response##*
+      - name: Smoke-test live HSK Vietnamese translation endpoint (diagnostic)
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          response="$(curl -sS --show-error --fail --retry 2 --retry-delay 2 "$WORKER_URL/translate" -H 'Content-Type: application/json' -H 'x-device-id: github-ci-translation-smoke' --data '{"words":[{"hanzi":"工作","pinyin":"gōng zuò","english":"work"},{"hanzi":"设备","pinyin":"shè bèi","english":"equipment"}]}')"
+          echo "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.text)process.exit(1);const a=JSON.parse(j.text);const expected=new Set(["工作","设备"]);if(!Array.isArray(a)||a.length!==2||a.some(x=>!expected.has(x.hanzi)||!String(x.meaning_vi||"").trim()))process.exit(1);console.log("Live Vietnamese translation verified; model:",j.model||"unknown","words:",a.length)})'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build Android Debug APK
+        run: gradle -p TrungTalk :app:assembleDebug --stacktrace -PBACKEND_URL="$WORKER_URL"
+      - name: Verify APK signature
+        run: |
+          APK=TrungTalk/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.trungtalk'"
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrungTalk-Android-AI-DEBUG-APK
+          path: TrungTalk/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+\\nHTTP_STATUS:'}"
+          body="${response%
+      - name: Smoke-test live HSK Vietnamese translation endpoint (diagnostic)
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          response="$(curl -sS --show-error --fail --retry 2 --retry-delay 2 "$WORKER_URL/translate" -H 'Content-Type: application/json' -H 'x-device-id: github-ci-translation-smoke' --data '{"words":[{"hanzi":"工作","pinyin":"gōng zuò","english":"work"},{"hanzi":"设备","pinyin":"shè bèi","english":"equipment"}]}')"
+          echo "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.text)process.exit(1);const a=JSON.parse(j.text);const expected=new Set(["工作","设备"]);if(!Array.isArray(a)||a.length!==2||a.some(x=>!expected.has(x.hanzi)||!String(x.meaning_vi||"").trim()))process.exit(1);console.log("Live Vietnamese translation verified; model:",j.model||"unknown","words:",a.length)})'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build Android Debug APK
+        run: gradle -p TrungTalk :app:assembleDebug --stacktrace -PBACKEND_URL="$WORKER_URL"
+      - name: Verify APK signature
+        run: |
+          APK=TrungTalk/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.trungtalk'"
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrungTalk-Android-AI-DEBUG-APK
+          path: TrungTalk/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+\\nHTTP_STATUS:'*}"
+          if [[ ! "$http_status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "::error::Gemini chat returned HTTP $http_status; Worker diagnostic response follows"
+            printf '%s\\n' "$body"
+            exit 1
+          fi
+          printf '%s' "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.text||j.text.trim().length<2)process.exit(1);console.log("Gemini response verified; model:",j.model||"unknown");console.log("Response:",j.text.slice(0,160))})'
       - name: Smoke-test live HSK Vietnamese translation endpoint (diagnostic)
         shell: bash
         continue-on-error: true
