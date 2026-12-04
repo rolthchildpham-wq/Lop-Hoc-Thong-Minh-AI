@@ -124,8 +124,13 @@ fun GrammarScreen() {
      val feedback=listOf(explanation,if(better.isNotBlank()) "Cách nói tự nhiên hơn: $better" else "",keyText).filter{it.isNotBlank()}.joinToString("\n")
      val entry=GrammarEntry(targetWord=word,pinyin=pinyin,meaning=meaning,userSentence=sentence,practiceScore=score,correction=corrected,feedback=feedback)
      result=entry;dao.insert(entry)
-    } catch(e:Exception) { error=e.message ?: "Không thể phân tích. Hãy kiểm tra kết nối AI." }
-    finally { busy=false }
+    } catch(e:CancellationException) {
+     throw e
+    } catch(e:Exception) {
+     error=e.message ?: "Không thể phân tích. Hãy kiểm tra kết nối AI."
+    } finally {
+     busy=false
+    }
    }
   },modifier=Modifier.fillMaxWidth()){Text(if(busy)"AI đang phân tích…" else "✨ AI kiểm tra & lưu")}
   if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
