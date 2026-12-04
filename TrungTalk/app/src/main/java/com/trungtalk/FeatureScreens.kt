@@ -222,6 +222,8 @@ Không bịa lỗi phát âm vì đầu vào hiện tại chỉ là văn bản n
    busy=true;error="";answer=""
    scope.launch {
     try { val reply=BackendClient(ctx).chat(prior.takeLast(20),prompt+"\nCâu mới của học viên: "+userText); messages=history+("assistant" to reply) }
+
+     catch(e:CancellationException) { throw e }
     catch(e:Exception){answer=userText;error=e.message?: "Không kết nối được AI."}
     finally {busy=false}
    }
@@ -244,6 +246,8 @@ fun HskScreen() {
  var loadError by remember { mutableStateOf("") }
  LaunchedEffect(Unit) {
   try { quizDictionary=HskVocabularyRepository.load(ctx) }
+
+   catch(e:CancellationException) { throw e }
   catch(e:Exception) { loadError=e.message ?: "Không tải được từ vựng HSK" }
   finally { loading=false }
  }
