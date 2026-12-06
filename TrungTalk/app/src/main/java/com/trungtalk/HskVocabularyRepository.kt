@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.File
@@ -37,6 +39,7 @@ object HskVocabularyRepository {
         val failures = mutableListOf<String>()
         // Each level is isolated: one missing source file must not discard all downloaded levels.
         for (level in 1..6) {
+            currentCoroutineContext().ensureActive()
             try {
                 entries += parseLevel(download(BASE + "hsk30-words-$level.json"), level)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -46,6 +49,7 @@ object HskVocabularyRepository {
                 failures += "HSK $level: ${e.message ?: "download failed"}"
             }
         }
+        currentCoroutineContext().ensureActive()
         try {
             entries += parseLevel(download(BASE + "hsk30-words-7-9.json"), 7)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -58,6 +62,7 @@ object HskVocabularyRepository {
             .sortedWith(compareBy<DictWord> { it.level }.thenBy { it.hanzi })
         if (result.isEmpty()) throw IllegalStateException(failures.joinToString("; ").ifBlank { "Nguồn HSK không có dữ liệu." })
         // Save partial results too, so a temporary outage does not force a blank dictionary.
+        currentCoroutineContext().ensureActive()
         try { cache.writeText(toCache(result)) } catch (_: Exception) { }
         applyVietnameseGloss(context, result)
     }
