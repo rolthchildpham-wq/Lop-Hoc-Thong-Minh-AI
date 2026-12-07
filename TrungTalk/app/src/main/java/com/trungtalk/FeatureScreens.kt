@@ -778,8 +778,11 @@ fun VocabularyScreen() {
           addedToSrs=addedToSrs+word.hanzi
           srsMessage="${word.hanzi} đã có trong danh sách ôn tập."
          }
-        } catch(e:Exception) { srsMessage=e.message ?: "Không thể thêm từ vào SRS." }
-        finally { srsBusy=srsBusy-word.hanzi }
+        } catch(e:CancellationException) {
+         throw e
+        } catch(e:Exception) {
+         srsMessage=e.message ?: "Không thể thêm từ vào SRS."
+        } finally { srsBusy=srsBusy-word.hanzi }
        }
       },modifier=Modifier.fillMaxWidth()) {
        Text(when { word.hanzi in srsBusy -> "Đang lưu…"; word.hanzi in addedToSrs -> "✓ Đã thêm / có trong SRS"; else -> "＋ Thêm vào ôn tập SRS" })
