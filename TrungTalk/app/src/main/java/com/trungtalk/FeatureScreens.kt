@@ -123,7 +123,8 @@ fun GrammarScreen() {
      val keyText=if(points!=null) (0 until points.length()).joinToString("\n"){ "• "+points.optString(it) } else ""
      val feedback=listOf(explanation,if(better.isNotBlank()) "Cách nói tự nhiên hơn: $better" else "",keyText).filter{it.isNotBlank()}.joinToString("\n")
      val entry=GrammarEntry(targetWord=word,pinyin=pinyin,meaning=meaning,userSentence=sentence,practiceScore=score,correction=corrected,feedback=feedback)
-     result=entry;dao.insert(entry)
+     dao.insert(entry)
+     result=entry
     } catch(e:CancellationException) {
      throw e
     } catch(e:Exception) {
