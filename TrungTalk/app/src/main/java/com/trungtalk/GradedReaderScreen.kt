@@ -98,7 +98,7 @@ fun GradedReaderScreen(){
      Text("Chữ tần suất cao · $highFrequencyMastered/20",style=MaterialTheme.typography.titleMedium)
      Text("Ưu tiên nhận diện chữ phổ biến trong giao tiếp và công việc.",style=MaterialTheme.typography.bodySmall)
      Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-      readerHighFrequencyCharacters.forEach{char->FilterChip(selected=char.hanzi in mastered,onClick={selectedHighFrequency=char.hanzi;mastered=if(char.hanzi in mastered)mastered-char.hanzi else mastered+char.hanzi;prefs.edit().putStringSet("mastered",mastered).apply();tts?.speak(char.hanzi,TextToSpeech.QUEUE_FLUSH,null,"high-frequency-${char.hanzi}")},label={Text(char.hanzi)})}
+      readerHighFrequencyCharacters.forEach{char->FilterChip(selected=selectedHighFrequency==char.hanzi,onClick={selectedHighFrequency=char.hanzi;tts?.speak(char.hanzi,TextToSpeech.QUEUE_FLUSH,null,"high-frequency-${char.hanzi}")},label={Text(char.hanzi)})}
      }
      readerHighFrequencyCharacters.firstOrNull{it.hanzi==selectedHighFrequency}?.let{Text("${it.pinyin} · ${it.meaning}",style=MaterialTheme.typography.bodyMedium)}
      Button(enabled=readerHighFrequencyCharacters.any{it.hanzi in mastered},onClick={scope.launch{var added=0;readerHighFrequencyCharacters.filter{it.hanzi in mastered}.forEach{if(srsDao.get(it.hanzi)==null){srsDao.save(SrsCard(cardId=it.hanzi,box=1,dueAt=System.currentTimeMillis(),repetitions=0));added++}};highFrequencySrsMessage="Đã thêm $added chữ mới vào SRS."}},modifier=Modifier.fillMaxWidth()){Text("🔁 Thêm chữ đã học vào SRS")}
@@ -111,7 +111,7 @@ fun GradedReaderScreen(){
      (story.words + missingChars.map { ch -> ReaderWord(ch,"","Chữ bổ sung trong truyện") }).forEach{w->
       Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
        Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
-        readerChineseChars(w.hanzi).forEach{ch->FilterChip(selected=ch in mastered,onClick={mastered=if(ch in mastered)mastered-ch else mastered+ch;prefs.edit().putStringSet("mastered",mastered).apply();tts?.speak(ch,TextToSpeech.QUEUE_FLUSH,null,"char-"+ch)},label={Text(ch)})}
+        readerChineseChars(w.hanzi).forEach{ch->FilterChip(selected=selectedHighFrequency==ch,onClick={selectedHighFrequency=ch;tts?.speak(ch,TextToSpeech.QUEUE_FLUSH,null,"char-"+ch)},label={Text(ch)})}
        }
        Column(Modifier.weight(1f)){Text(w.pinyin);Text(w.meaning,style=MaterialTheme.typography.bodySmall)}
        IconButton(onClick={tts?.speak(w.hanzi,TextToSpeech.QUEUE_FLUSH,null,"word-"+w.hanzi)}){Text("🔊")}
@@ -122,7 +122,7 @@ fun GradedReaderScreen(){
    item{
     Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Truyện",style=MaterialTheme.typography.titleLarge)
-     if(!known){Text("🔒 Đánh dấu đã biết toàn bộ chữ phía trên để mở truyện.",color=MaterialTheme.colorScheme.secondary);Button(onClick={mastered=mastered+chars;prefs.edit().putStringSet("mastered",mastered).apply()},modifier=Modifier.fillMaxWidth()){Text("Đánh dấu đã học toàn bộ chữ truyện")}}
+     if(!known){Text("🔒 Hãy ôn nhận diện từng từ và trả lời đúng để tích lũy mastery. Không thể mở truyện bằng cách tự đánh dấu hàng loạt.",color=MaterialTheme.colorScheme.secondary)}
      else{
       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
        FilterChip(selected=showPinyin,onClick={showPinyin=!showPinyin},label={Text("Pinyin")})
@@ -144,7 +144,7 @@ fun GradedReaderScreen(){
       if(!reviewMode&&reviewQuestion!=6){Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Bắt đầu game 5 câu")}}
       if(!reviewMode&&reviewQuestion==6){Text("Kết quả: $reviewScore/5 · ${reviewScore*20}%",style=MaterialTheme.typography.titleMedium);Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Chơi lại")}}
       if(reviewMode){Text("Câu $reviewQuestion/5 · Đúng $reviewScore",style=MaterialTheme.typography.labelLarge);Text(reviewHanzi,style=MaterialTheme.typography.headlineMedium);story.words.firstOrNull{it.hanzi==reviewHanzi}?.pinyin?.let{if(showPinyin)Text(it)};Text("Chọn nghĩa tiếng Việt")
-       reviewChoices.forEachIndexed{i,option->OutlinedButton(enabled=!reviewAnswered,onClick={if(!reviewAnswered){reviewSelected=i;reviewAnswered=true;if(option==reviewMeaning)reviewScore++}},modifier=Modifier.fillMaxWidth()){Text(option)}}
+       reviewChoices.forEachIndexed{i,option->OutlinedButton(enabled=!reviewAnswered,onClick={if(!reviewAnswered){reviewSelected=i;reviewAnswered=true;if(option==reviewMeaning){reviewScore++;val recalled=readerChineseChars(reviewHanzi).toSet();mastered=mastered+recalled;prefs.edit().putStringSet("mastered",mastered).apply()}}},modifier=Modifier.fillMaxWidth()){Text(option)}}
        if(reviewAnswered){Text(if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)"Đúng! 🎉" else "Đáp án: $reviewMeaning",color=if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error);Button(onClick={if(reviewQuestion>=5){reviewMode=false;reviewQuestion=6;reviewSelected=-1;reviewAnswered=false}else makeReviewQuestion(reviewQuestion+1)},modifier=Modifier.fillMaxWidth()){Text(if(reviewQuestion>=5)"Xem kết quả" else "Câu tiếp theo")}}
       }
      }
