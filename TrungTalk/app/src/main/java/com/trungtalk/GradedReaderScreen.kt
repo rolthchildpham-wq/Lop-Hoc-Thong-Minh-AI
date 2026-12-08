@@ -121,6 +121,18 @@ fun GradedReaderScreen(){
    }
    item{
     Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Text("Ôn nhận diện từ · 5 câu",style=MaterialTheme.typography.titleMedium)
+     Text("Chọn nghĩa tiếng Việt đúng. Chỉ câu trả lời đúng mới cộng các chữ trong từ vào mastery.",style=MaterialTheme.typography.bodySmall)
+     if(!reviewMode&&reviewQuestion!=6){Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Bắt đầu kiểm tra nhớ")}}
+     if(!reviewMode&&reviewQuestion==6){Text("Kết quả: $reviewScore/5 · ${reviewScore*20}%",style=MaterialTheme.typography.titleMedium);Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Làm lại")}}
+     if(reviewMode){Text("Câu $reviewQuestion/5 · Đúng $reviewScore",style=MaterialTheme.typography.labelLarge);Text(reviewHanzi,style=MaterialTheme.typography.headlineMedium);story.words.firstOrNull{it.hanzi==reviewHanzi}?.pinyin?.let{if(showPinyin)Text(it)};Text("Chọn nghĩa tiếng Việt")
+      reviewChoices.forEachIndexed{i,option->OutlinedButton(enabled=!reviewAnswered,onClick={if(!reviewAnswered){reviewSelected=i;reviewAnswered=true;if(option==reviewMeaning){reviewScore++;val recalled=readerChineseChars(reviewHanzi).toSet();mastered=mastered+recalled;prefs.edit().putStringSet("mastered",mastered).apply()}}},modifier=Modifier.fillMaxWidth()){Text(option)}}
+      if(reviewAnswered){Text(if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)"Đúng! 🎉" else "Đáp án: $reviewMeaning",color=if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error);Button(onClick={if(reviewQuestion>=5){reviewMode=false;reviewQuestion=6;reviewSelected=-1;reviewAnswered=false}else makeReviewQuestion(reviewQuestion+1)},modifier=Modifier.fillMaxWidth()){Text(if(reviewQuestion>=5)"Xem kết quả" else "Câu tiếp theo")}}
+     }
+    }}
+   }
+   item{
+    Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Truyện",style=MaterialTheme.typography.titleLarge)
      if(!known){Text("🔒 Hãy ôn nhận diện từng từ và trả lời đúng để tích lũy mastery. Không thể mở truyện bằng cách tự đánh dấu hàng loạt.",color=MaterialTheme.colorScheme.secondary)}
      else{
@@ -140,13 +152,7 @@ fun GradedReaderScreen(){
       story.choices.forEachIndexed{i,c->RadioButtonRow(c,quizAnswer==i){quizAnswer=i;quizChecked=false}}
       Button(enabled=quizAnswer>=0,onClick={quizChecked=true},modifier=Modifier.fillMaxWidth()){Text("Kiểm tra")}
       if(quizChecked){val right=quizAnswer==story.correct;Text(if(right)"Chính xác! 🎉" else "Chưa đúng. Đáp án: "+story.choices[story.correct],color=if(right)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error);if(right&&story.title !in completed){completed=completed+story.title;prefs.edit().putStringSet("completed",completed).apply()};Text("Truyện đã hoàn thành: "+completed.size,style=MaterialTheme.typography.labelMedium)}
-      HorizontalDivider();Text("Trò chơi ôn từ · 5 câu",style=MaterialTheme.typography.titleMedium)
-      if(!reviewMode&&reviewQuestion!=6){Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Bắt đầu game 5 câu")}}
-      if(!reviewMode&&reviewQuestion==6){Text("Kết quả: $reviewScore/5 · ${reviewScore*20}%",style=MaterialTheme.typography.titleMedium);Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Chơi lại")}}
-      if(reviewMode){Text("Câu $reviewQuestion/5 · Đúng $reviewScore",style=MaterialTheme.typography.labelLarge);Text(reviewHanzi,style=MaterialTheme.typography.headlineMedium);story.words.firstOrNull{it.hanzi==reviewHanzi}?.pinyin?.let{if(showPinyin)Text(it)};Text("Chọn nghĩa tiếng Việt")
-       reviewChoices.forEachIndexed{i,option->OutlinedButton(enabled=!reviewAnswered,onClick={if(!reviewAnswered){reviewSelected=i;reviewAnswered=true;if(option==reviewMeaning){reviewScore++;val recalled=readerChineseChars(reviewHanzi).toSet();mastered=mastered+recalled;prefs.edit().putStringSet("mastered",mastered).apply()}}},modifier=Modifier.fillMaxWidth()){Text(option)}}
-       if(reviewAnswered){Text(if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)"Đúng! 🎉" else "Đáp án: $reviewMeaning",color=if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error);Button(onClick={if(reviewQuestion>=5){reviewMode=false;reviewQuestion=6;reviewSelected=-1;reviewAnswered=false}else makeReviewQuestion(reviewQuestion+1)},modifier=Modifier.fillMaxWidth()){Text(if(reviewQuestion>=5)"Xem kết quả" else "Câu tiếp theo")}}
-      }
+
      }
     }}
    }
