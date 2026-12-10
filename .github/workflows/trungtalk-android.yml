@@ -33,6 +33,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Run Android unit tests
+        run: gradle -p TrungTalk :app:testDebugUnitTest --stacktrace
       - name: Build installable Debug APK (retry transient Maven failures)
         shell: bash
         run: |

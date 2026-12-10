@@ -31,6 +31,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Run Android unit tests
+        run: gradle -p TrungTalk :app:testDebugUnitTest --stacktrace
       - name: Build Release APK
         run: gradle -p TrungTalk :app:assembleRelease --stacktrace -PBACKEND_URL="${{ vars.BACKEND_URL }}"
       - name: Sign APK (persistent key when configured; CI fallback otherwise)
