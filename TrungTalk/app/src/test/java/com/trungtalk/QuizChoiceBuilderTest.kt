@@ -1,5 +1,6 @@
 package com.trungtalk
 
+import java.text.Normalizer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,6 +35,20 @@ class QuizChoiceBuilderTest {
         assertTrue(choices!!.contains("Công việc"))
         assertEquals(2, choices.filterNot { it.equals("Công việc", ignoreCase = true) }
             .map { it.lowercase() }.distinct().size)
+    }
+
+    @Test
+    fun treatsCanonicallyEquivalentVietnameseMeaningsAsOneChoice() {
+        val composed = "học tập"
+        val decomposed = Normalizer.normalize(composed, Normalizer.Form.NFD)
+
+        assertNull(
+            QuizChoiceBuilder.build(
+                "công việc",
+                listOf("công việc", composed, decomposed),
+                Random(13)
+            )
+        )
     }
 
     @Test

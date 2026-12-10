@@ -1,10 +1,14 @@
 package com.trungtalk
 
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.random.Random
 
 /** Builds a three-option quiz without duplicate or missing answers. */
 internal object QuizChoiceBuilder {
+    private fun choiceKey(value: String): String =
+        Normalizer.normalize(value.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
+
     fun build(
         correctMeaning: String,
         availableMeanings: List<String>,
@@ -12,13 +16,14 @@ internal object QuizChoiceBuilder {
     ): List<String>? {
         val correct = correctMeaning.trim()
         if (correct.isEmpty()) return null
+        val correctKey = choiceKey(correct)
         val distractors = availableMeanings
             .asSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .filterNot { it.equals(correct, ignoreCase = true) }
-            // Vietnamese meanings may differ only by capitalization; they are not distinct choices.
-            .distinctBy { it.lowercase(Locale.ROOT) }
+            .filterNot { choiceKey(it) == correctKey }
+            // Normalize Unicode so visually identical Vietnamese text is not repeated.
+            .distinctBy(::choiceKey)
             .shuffled(random)
             .take(2)
             .toList()
