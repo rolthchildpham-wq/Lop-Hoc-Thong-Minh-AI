@@ -21,8 +21,30 @@ class QuizChoiceBuilderTest {
     }
 
     @Test
-    fun refusesToCreateQuizWhenFewerThanTwoDistractorsExist() {
-        assertNull(QuizChoiceBuilder.build("công việc", listOf("công việc", "gia đình"), Random(1)))
+    fun ignoresCaseOnlyDuplicatesAndTheAnswerWithDifferentCapitalization() {
+        val choices = QuizChoiceBuilder.build(
+            correctMeaning = "Công việc",
+            availableMeanings = listOf(
+                "công việc", "CÔNG VIỆC", "Gia đình", "gia ĐÌNH", "Học tập"
+            ),
+            random = Random(11)
+        )
+
+        assertEquals(3, choices?.size)
+        assertTrue(choices!!.contains("Công việc"))
+        assertEquals(2, choices.filterNot { it.equals("Công việc", ignoreCase = true) }
+            .map { it.lowercase() }.distinct().size)
+    }
+
+    @Test
+    fun refusesToCreateQuizWhenFewerThanTwoDistinctDistractorsExist() {
+        assertNull(
+            QuizChoiceBuilder.build(
+                "công việc",
+                listOf("công việc", "gia đình", "GIA ĐÌNH"),
+                Random(1)
+            )
+        )
     }
 
     @Test

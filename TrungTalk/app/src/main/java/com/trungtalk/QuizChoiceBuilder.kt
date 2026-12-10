@@ -1,5 +1,6 @@
 package com.trungtalk
 
+import java.util.Locale
 import kotlin.random.Random
 
 /** Builds a three-option quiz without duplicate or missing answers. */
@@ -15,8 +16,9 @@ internal object QuizChoiceBuilder {
             .asSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .filterNot { it == correct }
-            .distinct()
+            .filterNot { it.equals(correct, ignoreCase = true) }
+            // Vietnamese meanings may differ only by capitalization; they are not distinct choices.
+            .distinctBy { it.lowercase(Locale.ROOT) }
             .shuffled(random)
             .take(2)
             .toList()
