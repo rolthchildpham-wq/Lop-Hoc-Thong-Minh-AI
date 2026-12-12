@@ -107,7 +107,7 @@ fun GradedReaderScreen(){
    }
    item{
     Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-     Text("Chạm từng chữ để nghe và đánh dấu mastery; nút loa phát cả từ",fontWeight=FontWeight.SemiBold)
+     Text("Chạm từng chữ để nghe phát âm; chỉ bài kiểm tra nhớ mới ghi nhận mastery. Nút loa phát cả từ.",fontWeight=FontWeight.SemiBold)
      (story.words + missingChars.map { ch -> ReaderWord(ch,"","Chữ bổ sung trong truyện") }).forEach{w->
       Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
        Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
