@@ -52,6 +52,17 @@ class QuizChoiceBuilderTest {
     }
 
     @Test
+    fun treatsDifferentWhitespaceAsTheSameMeaning() {
+        assertNull(
+            QuizChoiceBuilder.build(
+                "công việc",
+                listOf("gia đình", "gia   đình", "gia\tđình"),
+                Random(17)
+            )
+        )
+    }
+
+    @Test
     fun refusesToCreateQuizWhenFewerThanTwoDistinctDistractorsExist() {
         assertNull(
             QuizChoiceBuilder.build(
