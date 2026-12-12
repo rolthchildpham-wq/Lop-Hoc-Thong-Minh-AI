@@ -7,7 +7,8 @@ import kotlin.random.Random
 /** Builds a three-option quiz without duplicate or missing answers. */
 internal object QuizChoiceBuilder {
     private fun choiceKey(value: String): String =
-        Normalizer.normalize(value.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
+        Normalizer.normalize(value.trim().replace(Regex("\\s+"), " "), Normalizer.Form.NFC)
+            .lowercase(Locale.ROOT)
 
     fun build(
         correctMeaning: String,
@@ -22,7 +23,7 @@ internal object QuizChoiceBuilder {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .filterNot { choiceKey(it) == correctKey }
-            // Normalize Unicode so visually identical Vietnamese text is not repeated.
+            // Normalize Unicode and whitespace so equivalent meanings are not repeated.
             .distinctBy(::choiceKey)
             .shuffled(random)
             .take(2)
