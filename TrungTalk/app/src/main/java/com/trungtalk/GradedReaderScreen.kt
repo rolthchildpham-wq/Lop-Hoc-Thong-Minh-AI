@@ -79,10 +79,13 @@ fun GradedReaderScreen(){
  LaunchedEffect(level,selected){tts?.stop();reviewMode=false;reviewQuestion=0;reviewScore=0;reviewHanzi="";reviewMeaning="";reviewChoices=emptyList();reviewSelected=-1;reviewAnswered=false}
  fun makeReviewQuestion(number:Int){
   val pool=story.words.filter{it.meaning.isNotBlank()}.distinctBy{it.hanzi}
-  if(pool.size<2){reviewMode=false;reviewQuestion=0;return}
-  val target=pool.random()
-  val wrong=pool.filter{it.hanzi!=target.hanzi}.map{it.meaning}.distinct().shuffled().take(3)
-  reviewHanzi=target.hanzi;reviewMeaning=target.meaning;reviewChoices=(wrong+target.meaning).distinct().shuffled();reviewSelected=-1;reviewAnswered=false;reviewQuestion=number;reviewMode=true
+  val eligible=pool.mapNotNull{target->
+   val choices=QuizChoiceBuilder.build(target.meaning,pool.filter{it.hanzi!=target.hanzi}.map{it.meaning})
+   choices?.let{target to it}
+  }
+  if(eligible.isEmpty()){reviewMode=false;reviewQuestion=0;return}
+  val (target,choices)=eligible.random()
+  reviewHanzi=target.hanzi;reviewMeaning=target.meaning;reviewChoices=choices;reviewSelected=-1;reviewAnswered=false;reviewQuestion=number;reviewMode=true
  }
  Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text("📚 Đọc hiểu theo cấp độ",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
