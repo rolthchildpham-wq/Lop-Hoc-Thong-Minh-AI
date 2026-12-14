@@ -771,13 +771,15 @@ fun VocabularyScreen() {
        srsBusy=srsBusy+word.hanzi
        scope.launch {
         try {
-         if(srsDao.get(word.hanzi)==null) {
-          srsDao.save(SrsCard(cardId=word.hanzi,box=1,dueAt=System.currentTimeMillis(),repetitions=0))
-          addedToSrs=addedToSrs+word.hanzi
-          srsMessage="Đã thêm ${word.hanzi} vào ôn tập SRS."
+         // INSERT OR IGNORE is atomic: a concurrent add must never reset an existing card's Leitner progress.
+         srsDao.insertIfAbsent(listOf(SrsCard(cardId=word.hanzi,box=1,dueAt=System.currentTimeMillis(),repetitions=0)))
+         val savedCard=srsDao.get(word.hanzi)
+             ?: throw IllegalStateException("Không thể xác nhận thẻ ôn tập đã lưu.")
+         addedToSrs=addedToSrs+word.hanzi
+         srsMessage=if(savedCard.repetitions>0 || savedCard.box>1) {
+          "${word.hanzi} đã có trong SRS; giữ nguyên tiến độ ôn tập."
          } else {
-          addedToSrs=addedToSrs+word.hanzi
-          srsMessage="${word.hanzi} đã có trong danh sách ôn tập."
+          "${word.hanzi} đã có trong danh sách ôn tập."
          }
         } catch(e:CancellationException) {
          throw e
