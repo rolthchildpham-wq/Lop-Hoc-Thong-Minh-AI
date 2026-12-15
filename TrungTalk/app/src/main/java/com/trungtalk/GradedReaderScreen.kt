@@ -94,7 +94,7 @@ fun GradedReaderScreen(){
   Text("Mastery tổng: ${mastered.size} chữ · Level 2 ${if(level2Unlocked)"mở" else "chưa mở"} · Level 3 ${if(level3Unlocked)"mở" else "chưa mở"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){stories.forEachIndexed{i,s->FilterChip(selected=selected==i,onClick={selected=i;quizAnswer=-1;quizChecked=false},label={Text(s.title)})}}
   Text("Chữ cần học · "+chars.count{it in mastered}+"/"+chars.size+" đã biết",style=MaterialTheme.typography.titleSmall)
-  OutlinedButton(onClick={scope.launch{story.words.filter{readerChineseChars(it.hanzi).all{ch->ch in mastered}}.forEach{w->if(srsDao.get(w.hanzi)==null)srsDao.save(SrsCard(cardId=w.hanzi,box=1,dueAt=System.currentTimeMillis(),repetitions=0))}}},modifier=Modifier.fillMaxWidth()){Text("🔁 Thêm từ đã mastery vào ô SRS")}
+  OutlinedButton(onClick={scope.launch{val now=System.currentTimeMillis();val cards=story.words.filter{readerChineseChars(it.hanzi).all{ch->ch in mastered}}.distinctBy{it.hanzi}.map{w->SrsCard(cardId=w.hanzi,box=1,dueAt=now,repetitions=0)};srsDao.insertIfAbsent(cards)}},modifier=Modifier.fillMaxWidth()){Text("🔁 Thêm từ đã mastery vào ô SRS")}
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
    item{
     Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -104,7 +104,7 @@ fun GradedReaderScreen(){
       readerHighFrequencyCharacters.forEach{char->FilterChip(selected=selectedHighFrequency==char.hanzi,onClick={selectedHighFrequency=char.hanzi;tts?.speak(char.hanzi,TextToSpeech.QUEUE_FLUSH,null,"high-frequency-${char.hanzi}")},label={Text(char.hanzi)})}
      }
      readerHighFrequencyCharacters.firstOrNull{it.hanzi==selectedHighFrequency}?.let{Text("${it.pinyin} · ${it.meaning}",style=MaterialTheme.typography.bodyMedium)}
-     Button(enabled=readerHighFrequencyCharacters.any{it.hanzi in mastered},onClick={scope.launch{var added=0;readerHighFrequencyCharacters.filter{it.hanzi in mastered}.forEach{if(srsDao.get(it.hanzi)==null){srsDao.save(SrsCard(cardId=it.hanzi,box=1,dueAt=System.currentTimeMillis(),repetitions=0));added++}};highFrequencySrsMessage="Đã thêm $added chữ mới vào SRS."}},modifier=Modifier.fillMaxWidth()){Text("🔁 Thêm chữ đã học vào SRS")}
+     Button(enabled=readerHighFrequencyCharacters.any{it.hanzi in mastered},onClick={scope.launch{val now=System.currentTimeMillis();val cards=readerHighFrequencyCharacters.filter{it.hanzi in mastered}.distinctBy{it.hanzi}.map{SrsCard(cardId=it.hanzi,box=1,dueAt=now,repetitions=0)};srsDao.insertIfAbsent(cards);highFrequencySrsMessage="Đã đồng bộ các chữ đã mastery vào SRS; tiến độ thẻ có sẵn được giữ nguyên."}},modifier=Modifier.fillMaxWidth()){Text("🔁 Thêm chữ đã học vào SRS")}
      if(highFrequencySrsMessage.isNotBlank())Text(highFrequencySrsMessage,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
     }}
    }
