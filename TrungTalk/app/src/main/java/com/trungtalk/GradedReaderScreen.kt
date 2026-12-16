@@ -55,6 +55,7 @@ fun GradedReaderScreen(){
  var reviewChoices by rememberSaveable{mutableStateOf(emptyList<String>())}
  var reviewSelected by rememberSaveable{mutableIntStateOf(-1)}
  var reviewAnswered by rememberSaveable{mutableStateOf(false)}
+ var reviewAskedHanzi by rememberSaveable{mutableStateOf(emptySet<String>())}
  var tts by remember{mutableStateOf<TextToSpeech?>(null)}
  var selectedHighFrequency by rememberSaveable{mutableStateOf("的")}
  var highFrequencySrsMessage by rememberSaveable{mutableStateOf("")}
@@ -78,14 +79,14 @@ fun GradedReaderScreen(){
  LaunchedEffect(mastered){prefs.edit().putStringSet("mastered",mastered).apply()}
  LaunchedEffect(level,selected){tts?.stop();reviewMode=false;reviewQuestion=0;reviewScore=0;reviewHanzi="";reviewMeaning="";reviewChoices=emptyList();reviewSelected=-1;reviewAnswered=false}
  fun makeReviewQuestion(number:Int){
-  val pool=story.words.filter{it.meaning.isNotBlank()}.distinctBy{it.hanzi}
+  val pool=story.words.filter{it.meaning.isNotBlank() && it.hanzi !in reviewAskedHanzi}.distinctBy{it.hanzi}
   val eligible=pool.mapNotNull{target->
    val choices=QuizChoiceBuilder.build(target.meaning,pool.filter{it.hanzi!=target.hanzi}.map{it.meaning})
    choices?.let{target to it}
   }
   if(eligible.isEmpty()){reviewMode=false;reviewQuestion=0;return}
   val (target,choices)=eligible.random()
-  reviewHanzi=target.hanzi;reviewMeaning=target.meaning;reviewChoices=choices;reviewSelected=-1;reviewAnswered=false;reviewQuestion=number;reviewMode=true
+  reviewHanzi=target.hanzi;reviewAskedHanzi=reviewAskedHanzi+target.hanzi;reviewMeaning=target.meaning;reviewChoices=choices;reviewSelected=-1;reviewAnswered=false;reviewQuestion=number;reviewMode=true
  }
  Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text("📚 Đọc hiểu theo cấp độ",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -126,8 +127,8 @@ fun GradedReaderScreen(){
     Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      Text("Ôn nhận diện từ · 5 câu",style=MaterialTheme.typography.titleMedium)
      Text("Chọn nghĩa tiếng Việt đúng. Chỉ câu trả lời đúng mới cộng các chữ trong từ vào mastery.",style=MaterialTheme.typography.bodySmall)
-     if(!reviewMode&&reviewQuestion!=6){Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Bắt đầu kiểm tra nhớ")}}
-     if(!reviewMode&&reviewQuestion==6){Text("Kết quả: $reviewScore/5 · ${reviewScore*20}%",style=MaterialTheme.typography.titleMedium);Button(onClick={reviewScore=0;makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Làm lại")}}
+     if(!reviewMode&&reviewQuestion!=6){Button(onClick={reviewScore=0;reviewAskedHanzi=emptySet();makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Bắt đầu kiểm tra nhớ")}}
+     if(!reviewMode&&reviewQuestion==6){Text("Kết quả: $reviewScore/5 · ${reviewScore*20}%",style=MaterialTheme.typography.titleMedium);Button(onClick={reviewScore=0;reviewAskedHanzi=emptySet();makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Làm lại")}}
      if(reviewMode){Text("Câu $reviewQuestion/5 · Đúng $reviewScore",style=MaterialTheme.typography.labelLarge);Text(reviewHanzi,style=MaterialTheme.typography.headlineMedium);story.words.firstOrNull{it.hanzi==reviewHanzi}?.pinyin?.let{if(showPinyin)Text(it)};Text("Chọn nghĩa tiếng Việt")
       reviewChoices.forEachIndexed{i,option->OutlinedButton(enabled=!reviewAnswered,onClick={if(!reviewAnswered){reviewSelected=i;reviewAnswered=true;if(option==reviewMeaning){reviewScore++;val recalled=readerChineseChars(reviewHanzi).toSet();mastered=mastered+recalled;prefs.edit().putStringSet("mastered",mastered).apply()}}},modifier=Modifier.fillMaxWidth()){Text(option)}}
       if(reviewAnswered){Text(if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)"Đúng! 🎉" else "Đáp án: $reviewMeaning",color=if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error);Button(onClick={if(reviewQuestion>=5){reviewMode=false;reviewQuestion=6;reviewSelected=-1;reviewAnswered=false}else makeReviewQuestion(reviewQuestion+1)},modifier=Modifier.fillMaxWidth()){Text(if(reviewQuestion>=5)"Xem kết quả" else "Câu tiếp theo")}}
