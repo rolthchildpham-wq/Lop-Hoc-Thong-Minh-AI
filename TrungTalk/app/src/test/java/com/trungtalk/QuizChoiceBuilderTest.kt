@@ -63,6 +63,17 @@ class QuizChoiceBuilderTest {
     }
 
     @Test
+    fun treatsNonBreakingSpaceAsOrdinaryWhitespace() {
+        assertNull(
+            QuizChoiceBuilder.build(
+                "công việc",
+                listOf("gia đình", "gia\u00a0đình", "gia   đình"),
+                Random(19)
+            )
+        )
+    }
+
+    @Test
     fun refusesToCreateQuizWhenFewerThanTwoDistinctDistractorsExist() {
         assertNull(
             QuizChoiceBuilder.build(
