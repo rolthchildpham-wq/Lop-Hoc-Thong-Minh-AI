@@ -7,7 +7,7 @@ import kotlin.random.Random
 /** Builds a three-option quiz without duplicate or missing answers. */
 internal object QuizChoiceBuilder {
     private fun choiceKey(value: String): String =
-        Normalizer.normalize(value.trim().replace(Regex("\\s+"), " "), Normalizer.Form.NFC)
+        Normalizer.normalize(value.trim().replace(Regex("(?U)\\s+"), " "), Normalizer.Form.NFC)
             .lowercase(Locale.ROOT)
 
     fun build(
