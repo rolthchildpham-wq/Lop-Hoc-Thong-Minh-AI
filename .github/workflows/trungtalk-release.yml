@@ -35,7 +35,7 @@ jobs:
         run: gradle -p TrungTalk :app:testDebugUnitTest --stacktrace
       - name: Build Release APK
         run: gradle -p TrungTalk :app:assembleRelease --stacktrace -PBACKEND_URL="${{ vars.BACKEND_URL }}"
-      - name: Sign APK (persistent key when configured; CI fallback otherwise)
+      - name: Sign APK (persistent release key required)
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -46,24 +46,21 @@ jobs:
           set -euo pipefail
           APK="TrungTalk/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
-          mkdir -p "$RUNNER_TEMP/keystore"
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/release.jks"
-            KS="$RUNNER_TEMP/keystore/release.jks"
-            KSP="$ANDROID_KEYSTORE_PASSWORD"
-            KSA="$ANDROID_KEY_ALIAS"
-            KP="$ANDROID_KEY_PASSWORD"
-            echo "Signing with configured persistent keystore."
-          else
-            echo "::warning::Persistent signing secrets absent. Using temporary CI signing key; this APK cannot be guaranteed to update-install over previous builds."
-            KS="$RUNNER_TEMP/keystore/ci-temporary.jks"
-            KSP="temporary-CI-pass-1234"
-            KSA="ci"
-            KP="$KSP"
-            keytool -genkeypair -noprompt -keystore "$KS" -storepass "$KSP" -keypass "$KP" -alias "$KSA" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=TrungTalk CI,O=TrungTalk,C=VN"
+          missing=()
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [ -n "$ANDROID_KEY_ALIAS" ] || missing+=(ANDROID_KEY_ALIAS)
+          [ -n "$ANDROID_KEY_PASSWORD" ] || missing+=(ANDROID_KEY_PASSWORD)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Release signing is blocked. Configure all required GitHub Actions secrets: ${missing[*]}. No temporary signing key will be generated."
+            exit 1
           fi
+          mkdir -p "$RUNNER_TEMP/keystore"
+          KS="$RUNNER_TEMP/keystore/release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS"
+          test -s "$KS"
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f 4 "$APK" "$RUNNER_TEMP/app-aligned.apk"
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$KS" --ks-pass "pass:$KSP" --key-pass "pass:$KP" --ks-key-alias "$KSA" --out "$RUNNER_TEMP/TrungTalk-release.apk" "$RUNNER_TEMP/app-aligned.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$KS" --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" --key-pass "pass:$ANDROID_KEY_PASSWORD" --ks-key-alias "$ANDROID_KEY_ALIAS" --out "$RUNNER_TEMP/TrungTalk-release.apk" "$RUNNER_TEMP/app-aligned.apk"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$RUNNER_TEMP/TrungTalk-release.apk"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$RUNNER_TEMP/TrungTalk-release.apk" | grep "package: name='com.trungtalk'"
           ls -lh "$RUNNER_TEMP/TrungTalk-release.apk"
