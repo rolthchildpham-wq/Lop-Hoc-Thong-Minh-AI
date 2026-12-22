@@ -42,8 +42,8 @@ fun GradedReaderScreen(){
  var level by rememberSaveable{mutableIntStateOf(1)}
  var selected by rememberSaveable{mutableIntStateOf(0)}
  var mastered by remember{mutableStateOf(prefs.getStringSet("mastered",emptySet()).orEmpty().flatMap{readerChineseChars(it)}.toSet())}
- var showPinyin by rememberSaveable{mutableStateOf(true)}
- var showMeaning by rememberSaveable{mutableStateOf(true)}
+ var showPinyin by rememberSaveable{mutableStateOf(prefs.getBoolean("show_pinyin",true))}
+ var showMeaning by rememberSaveable{mutableStateOf(prefs.getBoolean("show_meaning",true))}
  var quizAnswer by rememberSaveable{mutableIntStateOf(-1)}
  var quizChecked by rememberSaveable{mutableStateOf(false)}
  var completed by remember{mutableStateOf(prefs.getStringSet("completed",emptySet())?.toSet()?:emptySet())}
@@ -77,6 +77,8 @@ fun GradedReaderScreen(){
  val known=chars.all{it in mastered}
  val highFrequencyMastered=readerHighFrequencyCharacters.count{it.hanzi in mastered}
  LaunchedEffect(mastered){prefs.edit().putStringSet("mastered",mastered).apply()}
+ LaunchedEffect(showPinyin){prefs.edit().putBoolean("show_pinyin",showPinyin).apply()}
+ LaunchedEffect(showMeaning){prefs.edit().putBoolean("show_meaning",showMeaning).apply()}
  LaunchedEffect(level,selected){tts?.stop();reviewMode=false;reviewQuestion=0;reviewScore=0;reviewHanzi="";reviewMeaning="";reviewChoices=emptyList();reviewSelected=-1;reviewAnswered=false}
  fun makeReviewQuestion(number:Int){
   val pool=story.words.filter{it.meaning.isNotBlank() && it.hanzi !in reviewAskedHanzi}.distinctBy{it.hanzi}
