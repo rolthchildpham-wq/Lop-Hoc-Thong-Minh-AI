@@ -378,7 +378,16 @@ fun SrsScreen() {
  var dictionary by remember { mutableStateOf<List<DictWord>>(starterDictionary) }
  val viGlossPrefs=remember { ctx.getSharedPreferences("hsk_vietnamese_glosses",android.content.Context.MODE_PRIVATE) }
  LaunchedEffect(Unit) { runCatching { dictionary=(starterDictionary+HskVocabularyRepository.load(ctx)).distinctBy { it.hanzi+"|"+it.pinyin } } }
- val due by dao.dueCards(System.currentTimeMillis()).collectAsState(initial=emptyList())
+ var dueCheckTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+ // Refresh the due-card cutoff while this screen remains open; otherwise cards that
+ // become due in the background stay hidden until the screen is recreated.
+ LaunchedEffect(Unit) {
+  while (true) {
+   delay(60_000L)
+   dueCheckTime = System.currentTimeMillis()
+  }
+ }
+ val due by dao.dueCards(dueCheckTime).collectAsState(initial=emptyList())
  var busy by remember{mutableStateOf(false)}
  var reviewError by remember{mutableStateOf("")}
 
