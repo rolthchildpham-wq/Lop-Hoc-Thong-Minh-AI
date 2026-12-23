@@ -119,7 +119,7 @@ fun GradedReaderScreen(){
        Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
         readerChineseChars(w.hanzi).forEach{ch->FilterChip(selected=selectedHighFrequency==ch,onClick={selectedHighFrequency=ch;tts?.speak(ch,TextToSpeech.QUEUE_FLUSH,null,"char-"+ch)},label={Text(ch)})}
        }
-       Column(Modifier.weight(1f)){Text(w.pinyin);Text(w.meaning,style=MaterialTheme.typography.bodySmall)}
+       Column(Modifier.weight(1f)){if(showPinyin&&w.pinyin.isNotBlank())Text(w.pinyin);if(showMeaning&&w.meaning.isNotBlank())Text(w.meaning,style=MaterialTheme.typography.bodySmall)}
        IconButton(onClick={tts?.speak(w.hanzi,TextToSpeech.QUEUE_FLUSH,null,"word-"+w.hanzi)}){Text("🔊")}
       }
      }
