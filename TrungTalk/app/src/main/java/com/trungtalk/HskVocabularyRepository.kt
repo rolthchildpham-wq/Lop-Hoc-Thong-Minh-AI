@@ -37,27 +37,28 @@ object HskVocabularyRepository {
         // erase words already available, and must not prevent missing levels being retried.
         val entries = cachedEntries.toMutableList()
         val failures = mutableListOf<String>()
-        // Each level is isolated: one missing source file must not discard all downloaded levels.
-        for (level in 1..6) {
+
+        // Replace a cached level only after a non-empty fresh download succeeds.
+        // If a request fails, its cached level remains available as an offline fallback.
+        suspend fun refreshLevel(level: Int, source: String, label: String) {
             currentCoroutineContext().ensureActive()
             try {
-                entries += parseLevel(download(BASE + "hsk30-words-$level.json"), level)
+                val fresh = parseLevel(download(BASE + source), level)
+                if (fresh.isNotEmpty()) {
+                    entries.removeAll { it.level == level }
+                    entries.addAll(fresh)
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                // Preserve structured-concurrency cancellation; do not continue downloading.
                 throw e
             } catch (e: Exception) {
-                failures += "HSK $level: ${e.message ?: "download failed"}"
+                failures += "$label: ${e.message ?: "download failed"}"
             }
         }
-        currentCoroutineContext().ensureActive()
-        try {
-            entries += parseLevel(download(BASE + "hsk30-words-7-9.json"), 7)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            // Cancellation must stop the whole dictionary load immediately.
-            throw e
-        } catch (e: Exception) {
-            failures += "HSK 7–9: ${e.message ?: "download failed"}"
+
+        for (level in 1..6) {
+            refreshLevel(level, "hsk30-words-$level.json", "HSK $level")
         }
+        refreshLevel(7, "hsk30-words-7-9.json", "HSK 7–9")
         val result = entries.distinctBy { it.hanzi + "|" + it.pinyin }
             .sortedWith(compareBy<DictWord> { it.level }.thenBy { it.hanzi })
         if (result.isEmpty()) throw IllegalStateException(failures.joinToString("; ").ifBlank { "Nguồn HSK không có dữ liệu." })
