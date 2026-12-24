@@ -7,7 +7,7 @@ class ReaderCurriculumRulesTest {
     @Test
     fun reportsStoryCharactersMissingFromLessonVocabulary() {
         assertEquals(
-            listOf("新", "品"),
+            listOf("新"),
             ReaderCurriculumRules.missingTaughtCharacters(
                 storyLines = listOf("今天学习新产品", "产品很好"),
                 taughtWords = listOf("今天", "学习", "产品", "很好")
