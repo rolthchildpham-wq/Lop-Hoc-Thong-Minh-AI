@@ -73,7 +73,7 @@ fun GradedReaderScreen(){
  val story=stories.getOrNull(selected)?:stories.first()
  val chars=uniqueStoryChars(stories)
  val taughtChars=uniqueReaderChars(stories)
- val missingChars=chars.filter{it !in taughtChars}
+ val missingChars=ReaderCurriculumRules.missingTaughtCharacters(story.lines,story.words.map{it.hanzi})
  val known=chars.all{it in mastered}
  val highFrequencyMastered=readerHighFrequencyCharacters.count{it.hanzi in mastered}
  LaunchedEffect(mastered){prefs.edit().putStringSet("mastered",mastered).apply()}
