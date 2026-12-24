@@ -30,7 +30,6 @@ private val readerHighFrequencyCharacters=listOf(
  ReaderWord("的","de","trợ từ sở hữu/định ngữ"),ReaderWord("一","yī","một"),ReaderWord("是","shì","là"),ReaderWord("不","bù","không"),ReaderWord("了","le","trợ từ hoàn thành/biến đổi"),ReaderWord("在","zài","ở; đang"),ReaderWord("人","rén","người"),ReaderWord("我","wǒ","tôi"),ReaderWord("有","yǒu","có"),ReaderWord("他","tā","anh ấy"),ReaderWord("这","zhè","này"),ReaderWord("中","zhōng","trong; giữa"),ReaderWord("来","lái","đến"),ReaderWord("上","shàng","trên; lên"),ReaderWord("大","dà","lớn"),ReaderWord("为","wèi","vì; cho"),ReaderWord("个","gè","lượng từ"),ReaderWord("国","guó","quốc gia"),ReaderWord("到","dào","đến"),ReaderWord("说","shuō","nói")
 )
 private fun readerChineseChars(text:String)=text.filter{it.code in 0x4E00..0x9FFF}.map{it.toString()}
-private fun uniqueReaderChars(stories:List<ReaderStory>)=stories.flatMap{it.words.flatMap{readerChineseChars(it.hanzi)}}.distinct()
 private fun uniqueStoryChars(stories:List<ReaderStory>)=stories.flatMap{readerChineseChars(it.lines.joinToString(""))}.distinct()
 
 @Composable
@@ -72,8 +71,8 @@ fun GradedReaderScreen(){
  val stories=readerStories.filter{it.level==level}
  val story=stories.getOrNull(selected)?:stories.first()
  val chars=uniqueStoryChars(stories)
- val taughtChars=uniqueReaderChars(stories)
  val missingChars=ReaderCurriculumRules.missingTaughtCharacters(story.lines,story.words.map{it.hanzi})
+ val lessonWords=story.words+missingChars.map{ch->ReaderWord(ch,"","Nhận diện chữ: $ch")}
  val known=chars.all{it in mastered}
  val highFrequencyMastered=readerHighFrequencyCharacters.count{it.hanzi in mastered}
  LaunchedEffect(mastered){prefs.edit().putStringSet("mastered",mastered).apply()}
@@ -81,7 +80,7 @@ fun GradedReaderScreen(){
  LaunchedEffect(showMeaning){prefs.edit().putBoolean("show_meaning",showMeaning).apply()}
  LaunchedEffect(level,selected){tts?.stop();reviewMode=false;reviewQuestion=0;reviewScore=0;reviewHanzi="";reviewMeaning="";reviewChoices=emptyList();reviewSelected=-1;reviewAnswered=false}
  fun makeReviewQuestion(number:Int){
-  val pool=story.words.filter{it.meaning.isNotBlank() && it.hanzi !in reviewAskedHanzi}.distinctBy{it.hanzi}
+  val pool=lessonWords.filter{it.meaning.isNotBlank() && it.hanzi !in reviewAskedHanzi}.distinctBy{it.hanzi}
   val eligible=pool.mapNotNull{target->
    val choices=QuizChoiceBuilder.build(target.meaning,pool.filter{it.hanzi!=target.hanzi}.map{it.meaning})
    choices?.let{target to it}
@@ -114,7 +113,7 @@ fun GradedReaderScreen(){
    item{
     Card{Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
      Text("Chạm từng chữ để nghe phát âm; chỉ bài kiểm tra nhớ mới ghi nhận mastery. Nút loa phát cả từ.",fontWeight=FontWeight.SemiBold)
-     (story.words + missingChars.map { ch -> ReaderWord(ch,"","Chữ bổ sung trong truyện") }).forEach{w->
+     lessonWords.forEach{w->
       Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
        Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
         readerChineseChars(w.hanzi).forEach{ch->FilterChip(selected=selectedHighFrequency==ch,onClick={selectedHighFrequency=ch;tts?.speak(ch,TextToSpeech.QUEUE_FLUSH,null,"char-"+ch)},label={Text(ch)})}
@@ -131,7 +130,7 @@ fun GradedReaderScreen(){
      Text("Chọn nghĩa tiếng Việt đúng. Chỉ câu trả lời đúng mới cộng các chữ trong từ vào mastery.",style=MaterialTheme.typography.bodySmall)
      if(!reviewMode&&reviewQuestion!=6){Button(onClick={reviewScore=0;reviewAskedHanzi=emptySet();makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Bắt đầu kiểm tra nhớ")}}
      if(!reviewMode&&reviewQuestion==6){Text("Kết quả: $reviewScore/5 · ${reviewScore*20}%",style=MaterialTheme.typography.titleMedium);Button(onClick={reviewScore=0;reviewAskedHanzi=emptySet();makeReviewQuestion(1)},modifier=Modifier.fillMaxWidth()){Text("Làm lại")}}
-     if(reviewMode){Text("Câu $reviewQuestion/5 · Đúng $reviewScore",style=MaterialTheme.typography.labelLarge);Text(reviewHanzi,style=MaterialTheme.typography.headlineMedium);story.words.firstOrNull{it.hanzi==reviewHanzi}?.pinyin?.let{if(showPinyin)Text(it)};Text("Chọn nghĩa tiếng Việt")
+     if(reviewMode){Text("Câu $reviewQuestion/5 · Đúng $reviewScore",style=MaterialTheme.typography.labelLarge);Text(reviewHanzi,style=MaterialTheme.typography.headlineMedium);lessonWords.firstOrNull{it.hanzi==reviewHanzi}?.pinyin?.takeIf{it.isNotBlank()}?.let{if(showPinyin)Text(it)};Text("Chọn nghĩa tiếng Việt")
       reviewChoices.forEachIndexed{i,option->OutlinedButton(enabled=!reviewAnswered,onClick={if(!reviewAnswered){reviewSelected=i;reviewAnswered=true;if(option==reviewMeaning){reviewScore++;val recalled=readerChineseChars(reviewHanzi).toSet();mastered=mastered+recalled;prefs.edit().putStringSet("mastered",mastered).apply()}}},modifier=Modifier.fillMaxWidth()){Text(option)}}
       if(reviewAnswered){Text(if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)"Đúng! 🎉" else "Đáp án: $reviewMeaning",color=if(reviewChoices.getOrNull(reviewSelected)==reviewMeaning)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error);Button(onClick={if(reviewQuestion>=5){reviewMode=false;reviewQuestion=6;reviewSelected=-1;reviewAnswered=false}else makeReviewQuestion(reviewQuestion+1)},modifier=Modifier.fillMaxWidth()){Text(if(reviewQuestion>=5)"Xem kết quả" else "Câu tiếp theo")}}
      }
