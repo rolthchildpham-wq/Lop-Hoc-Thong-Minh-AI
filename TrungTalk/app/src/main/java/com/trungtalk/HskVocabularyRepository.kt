@@ -18,6 +18,8 @@ import java.io.File
 object HskVocabularyRepository {
     private const val BASE = "https://raw.githubusercontent.com/marpalo/hsk-vocabulary-dataset/main/data/"
     private const val CACHE_FILE = "hsk30_dictionary_cache.json"
+    // Refresh a complete offline dictionary at most once per day; stale data remains a fallback.
+    private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
     suspend fun load(context: Context): List<DictWord> = withContext(Dispatchers.IO) {
         val cache = File(context.filesDir, CACHE_FILE)
@@ -25,9 +27,11 @@ object HskVocabularyRepository {
         try {
             if (cache.exists() && cache.length() > 1000) {
                 cachedEntries = parse(cache.readText())
-                // A partial cache is a fallback, not a permanent success: retry missing HSK levels.
+                // A complete but stale cache is still an offline fallback, not a permanent success.
+                // Refresh it once its file age reaches the TTL; failed levels keep their cached data.
                 val cachedLevels = cachedEntries.map { it.level }.toSet()
-                if ((1..7).all { it in cachedLevels }) {
+                val cacheAgeMs = (System.currentTimeMillis() - cache.lastModified()).coerceAtLeast(0L)
+                if ((1..7).all { it in cachedLevels } && cacheAgeMs < CACHE_TTL_MS) {
                     return@withContext applyVietnameseGloss(context, cachedEntries)
                 }
             }
