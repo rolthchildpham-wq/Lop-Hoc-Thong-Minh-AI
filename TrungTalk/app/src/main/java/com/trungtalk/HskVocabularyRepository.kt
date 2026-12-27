@@ -1,6 +1,7 @@
 package com.trungtalk
 
 import android.content.Context
+import android.util.AtomicFile
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,7 +69,22 @@ object HskVocabularyRepository {
         if (result.isEmpty()) throw IllegalStateException(failures.joinToString("; ").ifBlank { "Nguồn HSK không có dữ liệu." })
         // Save partial results too, so a temporary outage does not force a blank dictionary.
         currentCoroutineContext().ensureActive()
-        try { cache.writeText(toCache(result)) } catch (_: Exception) { }
+        // AtomicFile keeps the last valid offline dictionary if the process is interrupted
+        // while writing a refreshed (possibly partial) download.
+        try {
+            val atomicCache = AtomicFile(cache)
+            var output: java.io.FileOutputStream? = null
+            try {
+                output = atomicCache.startWrite()
+                output.write(toCache(result).toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+                atomicCache.finishWrite(output)
+                output = null
+            } catch (e: Exception) {
+                if (output != null) atomicCache.failWrite(output)
+                throw e
+            }
+        } catch (_: Exception) { /* keep the previous cache; current result remains usable */ }
         applyVietnameseGloss(context, result)
     }
 
