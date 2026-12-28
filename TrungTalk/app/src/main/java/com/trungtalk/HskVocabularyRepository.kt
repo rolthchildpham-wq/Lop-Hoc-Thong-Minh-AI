@@ -19,6 +19,7 @@ import java.io.File
 object HskVocabularyRepository {
     private const val BASE = "https://raw.githubusercontent.com/marpalo/hsk-vocabulary-dataset/main/data/"
     private const val CACHE_FILE = "hsk30_dictionary_cache.json"
+    private const val CACHE_FRESHNESS_FILE = "hsk30_dictionary_cache.fresh"
     // Refresh a complete offline dictionary at most once per day; stale data remains a fallback.
     private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
@@ -31,8 +32,10 @@ object HskVocabularyRepository {
                 // A complete but stale cache is still an offline fallback, not a permanent success.
                 // Refresh it once its file age reaches the TTL; failed levels keep their cached data.
                 val cachedLevels = cachedEntries.map { it.level }.toSet()
-                val cacheAgeMs = (System.currentTimeMillis() - cache.lastModified()).coerceAtLeast(0L)
-                if ((1..7).all { it in cachedLevels } && cacheAgeMs < CACHE_TTL_MS) {
+                val freshness = File(context.filesDir, CACHE_FRESHNESS_FILE)
+                val refreshedAt = runCatching { freshness.readText().trim().toLong() }.getOrDefault(0L)
+                val cacheAgeMs = (System.currentTimeMillis() - refreshedAt).coerceAtLeast(0L)
+                if ((1..7).all { it in cachedLevels } && refreshedAt > 0L && cacheAgeMs < CACHE_TTL_MS) {
                     return@withContext applyVietnameseGloss(context, cachedEntries)
                 }
             }
@@ -71,6 +74,7 @@ object HskVocabularyRepository {
         currentCoroutineContext().ensureActive()
         // AtomicFile keeps the last valid offline dictionary if the process is interrupted
         // while writing a refreshed (possibly partial) download.
+        var cacheSaved = false
         try {
             val atomicCache = AtomicFile(cache)
             var output: java.io.FileOutputStream? = null
@@ -80,11 +84,20 @@ object HskVocabularyRepository {
                 output.fd.sync()
                 atomicCache.finishWrite(output)
                 output = null
+                cacheSaved = true
             } catch (e: Exception) {
                 if (output != null) atomicCache.failWrite(output)
                 throw e
             }
         } catch (_: Exception) { /* keep the previous cache; current result remains usable */ }
+
+        // A partial refresh must not reset the 24-hour retry window for failed levels.
+        if (cacheSaved && failures.isEmpty()) {
+            runCatching {
+                File(context.filesDir, CACHE_FRESHNESS_FILE)
+                    .writeText(System.currentTimeMillis().toString(), Charsets.UTF_8)
+            }
+        }
         applyVietnameseGloss(context, result)
     }
 
