@@ -55,6 +55,10 @@ object HskVocabularyRepository {
                 if (fresh.isNotEmpty()) {
                     entries.removeAll { it.level == level }
                     entries.addAll(fresh)
+                } else {
+                    // A valid JSON response with no usable words is not a successful refresh.
+                    // Keep the cached level and leave the global freshness marker stale for retry.
+                    failures += "$label: nguồn không có mục từ hợp lệ"
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
