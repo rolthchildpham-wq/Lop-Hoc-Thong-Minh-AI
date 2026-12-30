@@ -1,6 +1,8 @@
 package com.trungtalk
 
-/** Pure cache policy so completeness and expiry rules can be regression-tested without Android. */
+/** Pure cache policy so completeness and expiry rules can be regression-tested without Android.
+ * A future timestamp is treated as age zero to tolerate small device-clock corrections.
+ */
 internal object HskCachePolicy {
     fun isFreshCompleteCache(
         cachedLevels: Set<Int>,
