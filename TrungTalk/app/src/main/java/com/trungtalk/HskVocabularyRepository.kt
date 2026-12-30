@@ -34,8 +34,13 @@ object HskVocabularyRepository {
                 val cachedLevels = cachedEntries.map { it.level }.toSet()
                 val freshness = File(context.filesDir, CACHE_FRESHNESS_FILE)
                 val refreshedAt = runCatching { freshness.readText().trim().toLong() }.getOrDefault(0L)
-                val cacheAgeMs = (System.currentTimeMillis() - refreshedAt).coerceAtLeast(0L)
-                if ((1..7).all { it in cachedLevels } && refreshedAt > 0L && cacheAgeMs < CACHE_TTL_MS) {
+                if (HskCachePolicy.isFreshCompleteCache(
+                        cachedLevels = cachedLevels,
+                        refreshedAt = refreshedAt,
+                        now = System.currentTimeMillis(),
+                        ttlMs = CACHE_TTL_MS
+                    )
+                ) {
                     return@withContext applyVietnameseGloss(context, cachedEntries)
                 }
             }
